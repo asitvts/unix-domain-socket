@@ -55,7 +55,7 @@ int main(){
 		close(server_fd);
 		unlink(PATH);
 		printf("closed and unlinked\n");
-		return 1;
+		return 2;
 	}
 	
 	printf("bind done\n");
@@ -66,7 +66,7 @@ int main(){
 		close(server_fd);
 		unlink(PATH);
 		printf("closed and unlinked\n");
-		return 1;
+		return 3;
 	}
 	
 	printf("listening for incoming connections\n");
@@ -77,8 +77,10 @@ int main(){
 		close(server_fd);
 		unlink(PATH);
 		printf("closed and unlinked\n");
-		return 1;
+		return 4;
 	}
+	
+	printf("client accepted\nready to receive data\n");
 	
 	while(1){
 	
