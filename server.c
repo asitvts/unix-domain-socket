@@ -5,6 +5,7 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <signal.h>
+#include <sys/select.h>
 
 
 #define PATH "/tmp/myunixsocket"
@@ -82,29 +83,82 @@ int main(){
 	
 	printf("client accepted\nready to receive data\n");
 	
+	fd_set readfds;
+	
+	int max = STDIN_FILENO > client_fd ? STDIN_FILENO : client_fd;
+	
+	
 	while(1){
 	
-		char buf[BUF];	
+		FD_ZERO(&readfds);
+		FD_SET(STDIN_FILENO, &readfds);
+		FD_SET(client_fd, &readfds);
 		
-		int bytes_read = recv(client_fd, buf, BUF, 0);
-		if(bytes_read==-1){
-			printf("error while receiving data\n");
+		int select_ret = select(max+1, &readfds, NULL, NULL, NULL);
+		if(select_ret == -1){		// 0 is for timeout
+			perror("error");
 			continue;
 		}
-		if(bytes_read==0){
-			printf("unconditional termination of client\n");
-			break;
+	
+		
+		if(FD_ISSET(client_fd,&readfds)){
+		
+			char buf[BUF]={0};	
+			
+			int bytes_read = recv(client_fd, buf, BUF, 0);
+			if(bytes_read==-1){
+				printf("error while receiving data\n");
+				continue;
+			}
+			if(bytes_read==0){
+				printf("unconditional termination of client\n");
+				break;
+			}
+			
+			buf[bytes_read]='\0';
+			
+			
+			printf("msg rcvd: %s\n", buf);
+			
+			if(strcmp(buf,"close")==0){
+				printf("close requested\n");
+				break;
+			}
 		}
 		
-		buf[bytes_read]='\0';
+		if(FD_ISSET(STDIN_FILENO,&readfds)){
+			
+			char* string = NULL;
+			size_t size=0;
+			ssize_t bytes_read = getline(&string, &size, stdin);
+			
+			if(bytes_read<0){
+				printf("error reading from stdin\n");
+				continue;
+			}
+			
+			string[strcspn(string,"\n")]='\0';
+			
+			int bytes_sent=send(client_fd, string, strlen(string), 0);
+			if(bytes_sent<0){
+				printf("some error while sending data to client\n");
+				continue;
+			}
+			
+			printf("sent\n");
+			
+			if(strcmp(string, "close")==0){
+				printf("close detected\n");
+				free(string);
+				string=NULL;
+				break;
+			}
+			
+			free(string);
+			string=NULL;
 		
-		
-		printf("msg rcvd: %s\n", buf);
-		
-		if(strcmp(buf,"close")==0){
-			printf("close requested\n");
-			break;
 		}
+	
 	}
 	
 	close(client_fd);
